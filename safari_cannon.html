@@ -54,20 +54,6 @@
   .newRecord{ color:#c0392b; font-weight:800; font-size:clamp(14px,3vw,20px); margin:8px 0; animation:pulse 0.6s ease-in-out infinite alternate; }
   @keyframes pulse{ from{ transform:scale(1); } to{ transform:scale(1.08); } }
 
-  .coinTag{ display:inline-flex; align-items:center; gap:6px; background:rgba(0,0,0,0.08); border-radius:10px; padding:4px 10px; font-weight:800; color:#8a6a1c; }
-
-  .shopList{ display:flex; flex-direction:column; gap:10px; margin:14px 0; text-align:left; }
-  .shopItem{ display:flex; align-items:center; gap:10px; background:rgba(0,0,0,0.05); border-radius:14px; padding:8px 10px; }
-  .shopIcon{ font-size:clamp(22px,4.4vw,30px); width:1.4em; text-align:center; }
-  .shopInfo{ flex:1; }
-  .shopName{ font-weight:800; color:#1c1c1c; font-size:clamp(13px,2.6vw,16px); }
-  .shopLevel{ font-size:clamp(11px,2.2vw,13px); color:#5a4a2c; }
-  .shopLevelBar{ display:flex; gap:3px; margin-top:3px; }
-  .lvDot{ width:7px; height:7px; border-radius:50%; background:#cbbf9e; }
-  .lvDot.on{ background:var(--accentDark); }
-  .shopBuy{ border:none; border-radius:10px; background:var(--accent); color:#fff; font-weight:800; font-family:inherit; padding:8px 12px; font-size:clamp(12px,2.4vw,15px); box-shadow:0 4px 0 var(--accentDark); cursor:pointer; min-width:64px; }
-  .shopBuy:disabled{ background:#aaa; box-shadow:0 4px 0 #777; cursor:default; opacity:0.7; }
-
   .settingsRow{ display:flex; align-items:center; justify-content:space-between; margin:10px 0; font-weight:700; color:#2a2015; }
   .toggle{ width:52px; height:28px; border-radius:16px; background:#bbb; position:relative; cursor:pointer; border:2px solid #1c1c1c; }
   .toggle .knob{ position:absolute; top:1px; left:1px; width:20px; height:20px; border-radius:50%; background:#fff; transition:left 0.15s; }
@@ -76,8 +62,6 @@
 
   .floatText{ position:absolute; font-weight:800; font-size:18px; color:#ffd23c; text-shadow:1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000; pointer-events:none; animation:floatUp 0.9s ease-out forwards; }
   @keyframes floatUp{ from{ opacity:1; transform:translateY(0); } to{ opacity:0; transform:translateY(-40px); } }
-
-  .closeX{ position:absolute; top:10px; right:12px; background:none; border:none; font-size:26px; font-weight:800; color:#1c1c1c; cursor:pointer; }
 </style>
 </head>
 <body>
@@ -102,10 +86,8 @@
         <div class="panel">
           <h1>🦁 SAFARI CANNON</h1>
           <h2>Spara il cacciatore il più lontano possibile!</h2>
-          <p>Tieni premuto <b>A</b> per caricare il colpo e rilascia al momento giusto. Rimbalza sugli avvoltoi per volare più lontano e raccogli monete per potenziare il cannone.</p>
-          <div class="coinTag">🪙 <span id="startCoins">0</span></div>
+          <p>Il cannone oscilla su e giù da solo: premi <b>A</b> per fermare la mira, poi premi di nuovo <b>A</b> al momento giusto sulla barra di potenza per sparare. Rimbalza sugli avvoltoi e urta le meerkat per bonus extra.</p>
           <button class="bigBtn" id="btnPlay">GIOCA</button>
-          <button class="bigBtn secondary" id="btnOpenShopMenu">NEGOZIO</button>
         </div>
       </div>
 
@@ -116,7 +98,6 @@
           <div class="statRow"><span>Monete raccolte</span><b id="teCoins">🪙 0</b></div>
           <div id="teRecord" class="newRecord hidden">🏆 NUOVO RECORD!</div>
           <button class="bigBtn" id="btnNextTurn">PROSSIMO TURNO</button>
-          <button class="bigBtn secondary" id="btnShopFromEnd">NEGOZIO</button>
         </div>
       </div>
 
@@ -128,17 +109,7 @@
           <div class="statRow"><span>Monete totali</span><b id="geCoins">🪙 0</b></div>
           <div id="geRecord" class="newRecord hidden">🏆 NUOVO RECORD PERSONALE!</div>
           <button class="bigBtn" id="btnPlayAgain">GIOCA ANCORA</button>
-          <button class="bigBtn secondary" id="btnShopFromGameEnd">NEGOZIO</button>
           <button class="bigBtn grey" id="btnBackToMenu">MENU</button>
-        </div>
-      </div>
-
-      <div class="overlay hidden" id="shopScreen">
-        <div class="panel" style="position:relative;">
-          <button class="closeX" id="btnCloseShop">×</button>
-          <h1>🛒 NEGOZIO</h1>
-          <div class="coinTag">🪙 <span id="shopCoins">0</span></div>
-          <div class="shopList" id="shopList"></div>
         </div>
       </div>
 
@@ -147,7 +118,6 @@
           <h1>⏸ PAUSA</h1>
           <div class="settingsRow"><span>Audio</span><div class="toggle on" id="toggleAudio"><div class="knob"></div></div></div>
           <button class="bigBtn" id="btnResume">RIPRENDI</button>
-          <button class="bigBtn secondary" id="btnPauseShop">NEGOZIO</button>
           <button class="bigBtn grey" id="btnRestart">RICOMINCIA PARTITA</button>
         </div>
       </div>
@@ -164,28 +134,16 @@ const STORAGE_KEY='safari_cannon_save_v1';
 function loadSave(){
   try{
     const raw=localStorage.getItem(STORAGE_KEY);
-    if(raw) return Object.assign({coins:0,best:0,muted:false,up:{power:0,glide:0,bounce:0,roll:0,magnet:0}}, JSON.parse(raw));
+    if(raw) return Object.assign({best:0,muted:false}, JSON.parse(raw));
   }catch(e){}
-  return {coins:0,best:0,muted:false,up:{power:0,glide:0,bounce:0,roll:0,magnet:0}};
+  return {best:0,muted:false};
 }
 let save=loadSave();
 function persist(){ try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(save)); }catch(e){} }
 
-const UPGRADES=[
-  {id:'power', icon:'💥', name:'Potenza Cannone', max:8, baseCost:25, costMult:1.55},
-  {id:'bounce', icon:'🏀', name:'Rimbalzo', max:8, baseCost:22, costMult:1.5},
-  {id:'glide', icon:'🪶', name:'Planata', max:8, baseCost:28, costMult:1.5},
-  {id:'roll', icon:'🛞', name:'Rotolamento', max:8, baseCost:20, costMult:1.45},
-  {id:'magnet', icon:'🧲', name:'Calamita Monete', max:8, baseCost:30, costMult:1.5},
-];
-function upgradeCost(def, lvl){ return Math.round(def.baseCost*Math.pow(def.costMult, lvl)); }
-function powerMult(){ return 1 + save.up.power*0.09; }
-function bounceRestitution(){ return 0.40 + save.up.bounce*0.035; }
-function bounceDecay(){ return 0.86 + save.up.bounce*0.012; }
-function gravityMult(){ return 1 - save.up.glide*0.045; }
-function rollFriction(){ return 0.975 + save.up.roll*0.0024; }
-function coinMult(){ return 1 + save.up.magnet*0.18; }
-function magnetRadius(){ return 1 + save.up.magnet*0.09; }
+const BOUNCE_REST=0.40;
+const BOUNCE_DECAY=0.86;
+const ROLL_FRICTION=0.975;
 
 const AUD = (function(){
   let ctx=null;
@@ -211,7 +169,6 @@ const AUD = (function(){
     meerkat(){ tone(300,0.1,'square',0.14); },
     land(){ tone(90,0.25,'sine',0.2); },
     click(){ tone(600,0.06,'square',0.12); },
-    buy(){ tone(700,0.1,'triangle',0.18); tone(900,0.12,'triangle',0.16,0.07); },
   };
 })();
 
@@ -230,10 +187,12 @@ resize();
 const PX_PER_M=5;
 const GROUND_Y=420;
 const GRAVITY=1200;
-const FIXED_ANGLE=50*Math.PI/180;
 const BASE_SPEED=820;
 const TOTAL_TURNS=3;
 const CANNON_X=70;
+const AIM_MIN=20*Math.PI/180;
+const AIM_MAX=78*Math.PI/180;
+const AIM_PERIOD=2.2;
 
 let game=null;
 function newGame(){
@@ -250,7 +209,7 @@ function newGame(){
     player:{ x:CANNON_X, y:GROUND_Y, vx:0, vy:0, r:17, rot:0, bounces:0, airborne:false },
     birds:[], meerkats:[], coinsOnField:[], particles:[], floats:[],
     nextObstacleX:360,
-    charging:false, chargeT:0, power:0,
+    aimClock:0, aimAngle:AIM_MIN, lockedAngle:null, chargeT:0, power:0,
     newRecordThisTurn:false,
   };
 }
@@ -282,28 +241,37 @@ function addFloat(x,y,text,color){
 
 function fireCannon(powerFrac){
   const p=game.player;
-  const speed=BASE_SPEED*powerMult()*clamp(powerFrac,0.12,1.15);
-  p.vx=speed*Math.cos(FIXED_ANGLE);
-  p.vy=-speed*Math.sin(FIXED_ANGLE);
+  const angle=game.lockedAngle!=null ? game.lockedAngle : AIM_MIN;
+  const speed=BASE_SPEED*clamp(powerFrac,0.12,1.15);
+  p.vx=speed*Math.cos(angle);
+  p.vy=-speed*Math.sin(angle);
   p.airborne=true;
   p.bounces=0;
   game.state='flight';
   AUD.resume(); AUD.launch();
 }
 
-function startCharge(){
+function updateAim(dt){
   if(game.state!=='aiming') return;
-  game.charging=true; game.chargeT=0; game.power=0;
-  AUD.resume();
+  game.aimClock+=dt;
+  const phase=(game.aimClock%AIM_PERIOD)/AIM_PERIOD;
+  game.aimAngle = AIM_MIN + (AIM_MAX-AIM_MIN)*(0.5-0.5*Math.cos(phase*2*Math.PI));
 }
-function releaseCharge(){
-  if(!game.charging) return;
-  game.charging=false;
-  fireCannon(game.power);
+
+function handleTap(){
+  if(!running || paused) return;
+  if(game.state==='aiming'){
+    game.lockedAngle=game.aimAngle;
+    game.state='charging';
+    game.chargeT=0; game.power=0;
+    AUD.resume(); AUD.click();
+  } else if(game.state==='charging'){
+    fireCannon(game.power);
+  }
 }
 
 function updateCharge(dt){
-  if(!game.charging) return;
+  if(game.state!=='charging') return;
   game.chargeT+=dt;
   const period=1.25;
   const phase=(game.chargeT%period)/period;
@@ -318,39 +286,36 @@ function circleHit(ax,ay,ar,bx,by,br){
 
 function updateFlight(dt){
   const p=game.player;
-  p.vy += GRAVITY*gravityMult()*dt;
+  p.vy += GRAVITY*dt;
   p.x += p.vx*dt;
   p.y += p.vy*dt;
   p.rot += (p.vx*0.012)*dt*60;
 
   for(const b of game.birds){
     b.y = b.baseY + Math.sin(game.time*2+b.phase)*12;
-    if(!b.hit && p.airborne && circleHit(p.x,p.y,p.r, b.x,b.y,16*magnetRadius())){
+    if(!b.hit && p.airborne && circleHit(p.x,p.y,p.r, b.x,b.y,16)){
       b.hit=true;
       p.vy = -Math.abs(p.vy)*0.55 - 220;
       p.vx += 70;
-      const gain=Math.round(6*coinMult());
-      game.turnCoins+=gain;
-      addFloat(p.x,p.y-20,'+'+gain+' 🪙','#ffd23c');
+      game.turnCoins+=6;
+      addFloat(p.x,p.y-20,'+6 🪙','#ffd23c');
       AUD.birdBounce();
     }
   }
   for(const m of game.meerkats){
-    if(!m.hit && circleHit(p.x,p.y,p.r, m.x,GROUND_Y-10,20*magnetRadius()) && p.y>GROUND_Y-60){
+    if(!m.hit && circleHit(p.x,p.y,p.r, m.x,GROUND_Y-10,20) && p.y>GROUND_Y-60){
       m.hit=true; m.squashT=0.01;
-      const gain=Math.round(3*coinMult());
-      game.turnCoins+=gain;
+      game.turnCoins+=3;
       p.vx += 25;
-      addFloat(p.x,p.y-20,'+'+gain+' 🪙','#ffd23c');
+      addFloat(p.x,p.y-20,'+3 🪙','#ffd23c');
       AUD.meerkat();
     }
   }
   for(const c of game.coinsOnField){
-    if(!c.taken && circleHit(p.x,p.y,p.r, c.x,c.y,14*magnetRadius())){
+    if(!c.taken && circleHit(p.x,p.y,p.r, c.x,c.y,14)){
       c.taken=true;
-      const gain=Math.round(2*coinMult());
-      game.turnCoins+=gain;
-      addFloat(p.x,p.y-10,'+'+gain,'#ffd23c');
+      game.turnCoins+=2;
+      addFloat(p.x,p.y-10,'+2','#ffd23c');
       AUD.coin();
     }
   }
@@ -358,7 +323,7 @@ function updateFlight(dt){
   if(p.y+p.r >= GROUND_Y){
     p.y = GROUND_Y - p.r;
     if(Math.abs(p.vy) > 60){
-      p.vy = -p.vy*bounceRestitution()*Math.pow(bounceDecay(), p.bounces);
+      p.vy = -p.vy*BOUNCE_REST*Math.pow(BOUNCE_DECAY, p.bounces);
       p.vx *= 0.93;
       p.bounces++;
       AUD.bounce();
@@ -373,24 +338,22 @@ function updateRolling(dt){
   const p=game.player;
   p.x += p.vx*dt;
   p.rot += (p.vx*0.012)*dt*60;
-  const fr=Math.pow(rollFriction(), dt*60);
+  const fr=Math.pow(ROLL_FRICTION, dt*60);
   p.vx *= fr;
 
   for(const m of game.meerkats){
-    if(!m.hit && circleHit(p.x,p.y,p.r, m.x,GROUND_Y-10,20*magnetRadius())){
+    if(!m.hit && circleHit(p.x,p.y,p.r, m.x,GROUND_Y-10,20)){
       m.hit=true; m.squashT=0.01;
-      const gain=Math.round(3*coinMult());
-      game.turnCoins+=gain;
-      addFloat(p.x,p.y-20,'+'+gain+' 🪙','#ffd23c');
+      game.turnCoins+=3;
+      addFloat(p.x,p.y-20,'+3 🪙','#ffd23c');
       AUD.meerkat();
     }
   }
   for(const c of game.coinsOnField){
-    if(!c.taken && circleHit(p.x,p.y,p.r, c.x,c.y,14*magnetRadius())){
+    if(!c.taken && circleHit(p.x,p.y,p.r, c.x,c.y,14)){
       c.taken=true;
-      const gain=Math.round(2*coinMult());
-      game.turnCoins+=gain;
-      addFloat(p.x,p.y-10,'+'+gain,'#ffd23c');
+      game.turnCoins+=2;
+      addFloat(p.x,p.y-10,'+2','#ffd23c');
       AUD.coin();
     }
   }
@@ -407,7 +370,6 @@ function endTurn(){
   game.turnDistance=Math.max(0,Math.round(dist));
   game.totalDistance+=game.turnDistance;
   game.sessionCoins+=game.turnCoins;
-  save.coins+=game.turnCoins;
   game.bestTurnThisSession=Math.max(game.bestTurnThisSession, game.turnDistance);
   game.newRecordThisTurn = game.turnDistance > save.best;
   if(game.newRecordThisTurn) save.best=game.turnDistance;
@@ -420,13 +382,14 @@ function resetPlayerForTurn(){
   game.camX=0; game.birds=[]; game.meerkats=[]; game.coinsOnField=[]; game.particles=[]; game.floats=[];
   game.nextObstacleX=360;
   game.turnCoins=0; game.turnDistance=0;
-  game.charging=false; game.power=0;
+  game.aimClock=0; game.aimAngle=AIM_MIN; game.lockedAngle=null; game.chargeT=0; game.power=0;
   game.state='aiming';
 }
 
 function gameStep(dt){
   game.time+=dt;
   spawnAheadIfNeeded();
+  updateAim(dt);
   updateCharge(dt);
   if(game.state==='flight') updateFlight(dt);
   else if(game.state==='rolling') updateRolling(dt);
@@ -489,10 +452,11 @@ function worldToScreen(x,y){ return {x:x-game.camX, y}; }
 
 function drawCannon(){
   if(game.player.x > CANNON_X+260) return;
+  const angle = game.lockedAngle!=null ? game.lockedAngle : game.aimAngle;
   const s=worldToScreen(CANNON_X,GROUND_Y);
   ctx.save(); ctx.translate(s.x,s.y);
   ctx.fillStyle='rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(10,4,46,10,0,0,Math.PI*2); ctx.fill();
-  ctx.save(); ctx.rotate(-FIXED_ANGLE);
+  ctx.save(); ctx.rotate(-angle);
   ctx.fillStyle='#2b2b2b'; ctx.fillRect(-10,-14,70,28);
   ctx.fillStyle='#1c1c1c'; ctx.fillRect(50,-16,16,32);
   ctx.restore();
@@ -503,7 +467,7 @@ function drawCannon(){
   ctx.beginPath(); ctx.arc(-14,10,16,0,Math.PI*2); ctx.stroke();
   ctx.beginPath(); ctx.arc(14,14,16,0,Math.PI*2); ctx.stroke();
   ctx.fillStyle='#3a3a3a'; ctx.beginPath(); ctx.arc(0,-20,22,0,Math.PI*2); ctx.fill();
-  if(game.state==='aiming' || game.state==='flight' && game.player.x<CANNON_X+10){
+  if(game.state==='aiming' || game.state==='charging' || (game.state==='flight' && game.player.x<CANNON_X+10)){
     drawHunter(-2,-30,false);
   }
   ctx.restore();
@@ -629,7 +593,7 @@ function updateHud(){
   } else {
     distHud.classList.remove('show');
   }
-  if(game.charging){
+  if(game.state==='charging'){
     powerWrap.classList.add('show');
     powerFill.style.height=(game.power*100)+'%';
   } else {
@@ -646,7 +610,6 @@ function frame(ts){
   dt=Math.min(dt,0.033);
   if(running && !paused){
     gameStep(dt);
-    if(game.state==='turnEnd' && !turnEndScreen.classList.contains('hidden')===false){}
   }
   render();
   updateHud();
@@ -656,15 +619,13 @@ requestAnimationFrame(frame);
 const startScreen=document.getElementById('startScreen');
 const turnEndScreen=document.getElementById('turnEndScreen');
 const gameEndScreen=document.getElementById('gameEndScreen');
-const shopScreen=document.getElementById('shopScreen');
 const pauseScreen=document.getElementById('pauseScreen');
 
 function showOnly(el){
-  [startScreen,turnEndScreen,gameEndScreen,shopScreen,pauseScreen].forEach(e=>e.classList.add('hidden'));
+  [startScreen,turnEndScreen,gameEndScreen,pauseScreen].forEach(e=>e.classList.add('hidden'));
   if(el) el.classList.remove('hidden');
 }
 
-document.getElementById('startCoins').textContent=save.coins;
 showOnly(startScreen);
 
 document.getElementById('btnPlay').onclick=()=>{
@@ -675,12 +636,9 @@ document.getElementById('btnPlay').onclick=()=>{
 };
 
 const btnA=document.getElementById('btnA');
-function pointerDownA(e){ e.preventDefault(); btnA.classList.add('pressed'); startCharge(); }
-function pointerUpA(e){ e&&e.preventDefault&&e.preventDefault(); btnA.classList.remove('pressed'); releaseCharge(); }
-btnA.addEventListener('pointerdown', pointerDownA);
-window.addEventListener('pointerup', pointerUpA);
-window.addEventListener('keydown', e=>{ if(e.code==='Space' && !e.repeat){ e.preventDefault(); if(running && !paused && game.state==='aiming') pointerDownA(e); } });
-window.addEventListener('keyup', e=>{ if(e.code==='Space'){ if(game.charging) pointerUpA(e); } });
+btnA.addEventListener('pointerdown', e=>{ e.preventDefault(); btnA.classList.add('pressed'); handleTap(); });
+window.addEventListener('pointerup', e=>{ btnA.classList.remove('pressed'); });
+window.addEventListener('keydown', e=>{ if(e.code==='Space' && !e.repeat){ e.preventDefault(); handleTap(); } });
 
 function showTurnEnd(){
   running=true;
@@ -721,45 +679,7 @@ document.getElementById('btnPlayAgain').onclick=()=>{
 document.getElementById('btnBackToMenu').onclick=()=>{
   AUD.click();
   running=false;
-  document.getElementById('startCoins').textContent=save.coins;
   showOnly(startScreen);
-};
-
-function renderShop(){
-  const list=document.getElementById('shopList');
-  list.innerHTML='';
-  document.getElementById('shopCoins').textContent=save.coins;
-  UPGRADES.forEach(def=>{
-    const lvl=save.up[def.id];
-    const maxed=lvl>=def.max;
-    const cost=maxed?0:upgradeCost(def,lvl);
-    const row=document.createElement('div'); row.className='shopItem';
-    const dots=Array.from({length:def.max}).map((_,i)=>`<div class="lvDot${i<lvl?' on':''}"></div>`).join('');
-    row.innerHTML=`
-      <div class="shopIcon">${def.icon}</div>
-      <div class="shopInfo">
-        <div class="shopName">${def.name}</div>
-        <div class="shopLevelBar">${dots}</div>
-      </div>
-      <button class="shopBuy" ${maxed||save.coins<cost?'disabled':''}>${maxed?'MAX':'🪙 '+cost}</button>
-    `;
-    row.querySelector('.shopBuy').onclick=()=>{
-      if(maxed||save.coins<cost) return;
-      save.coins-=cost; save.up[def.id]++;
-      persist(); AUD.buy(); renderShop();
-    };
-    list.appendChild(row);
-  });
-}
-document.getElementById('btnOpenShopMenu').onclick=()=>{ AUD.click(); renderShop(); showOnly(shopScreen); };
-document.getElementById('btnShopFromEnd').onclick=()=>{ AUD.click(); renderShop(); showOnly(shopScreen); };
-document.getElementById('btnShopFromGameEnd').onclick=()=>{ AUD.click(); renderShop(); showOnly(shopScreen); };
-document.getElementById('btnPauseShop').onclick=()=>{ AUD.click(); renderShop(); showOnly(shopScreen); };
-document.getElementById('btnCloseShop').onclick=()=>{
-  AUD.click();
-  if(running && game.state!=='turnEnd') showOnly(paused?pauseScreen:null);
-  else if(game.state==='turnEnd') showOnly(turnEndScreen);
-  else showOnly(startScreen);
 };
 
 const btnMenu=document.getElementById('btnMenu');
@@ -774,7 +694,6 @@ document.getElementById('btnResume').onclick=()=>{ AUD.click(); paused=false; sh
 document.getElementById('btnRestart').onclick=()=>{
   AUD.click();
   running=false; paused=false;
-  document.getElementById('startCoins').textContent=save.coins;
   showOnly(startScreen);
 };
 
