@@ -86,7 +86,7 @@
         <div class="panel">
           <h1>🦁 SAFARI CANNON</h1>
           <h2>Spara il cacciatore il più lontano possibile!</h2>
-          <p>Il cannone oscilla su e giù da solo: premi <b>A</b> per fermare la mira, poi premi di nuovo <b>A</b> al momento giusto sulla barra di potenza per sparare. Rimbalza sugli avvoltoi e urta le meerkat per bonus extra.</p>
+          <p>Il cannone oscilla su e giù da solo: premi <b>A</b> per fermare la mira, poi premi di nuovo <b>A</b> al momento giusto sulla barra di potenza per sparare. Rimbalza sugli animali della savana: l'avvoltoio ti fa volare più in alto, il porcospino ti lancia lontanissimo, il serpente ti dà velocità pura!</p>
           <button class="bigBtn" id="btnPlay">GIOCA</button>
         </div>
       </div>
@@ -95,7 +95,6 @@
         <div class="panel">
           <h1 id="turnEndTitle">TURNO 1</h1>
           <div class="statRow"><span>Distanza</span><b id="teDist">0 m</b></div>
-          <div class="statRow"><span>Monete raccolte</span><b id="teCoins">🪙 0</b></div>
           <div id="teRecord" class="newRecord hidden">🏆 NUOVO RECORD!</div>
           <button class="bigBtn" id="btnNextTurn">PROSSIMO TURNO</button>
         </div>
@@ -106,7 +105,6 @@
           <h1>🏁 FINE PARTITA</h1>
           <div class="statRow"><span>Miglior turno</span><b id="geBest">0 m</b></div>
           <div class="statRow"><span>Distanza totale</span><b id="geTotal">0 m</b></div>
-          <div class="statRow"><span>Monete totali</span><b id="geCoins">🪙 0</b></div>
           <div id="geRecord" class="newRecord hidden">🏆 NUOVO RECORD PERSONALE!</div>
           <button class="bigBtn" id="btnPlayAgain">GIOCA ANCORA</button>
           <button class="bigBtn grey" id="btnBackToMenu">MENU</button>
@@ -165,7 +163,8 @@ const AUD = (function(){
     launch(){ tone(140,0.35,'sawtooth',0.22); tone(80,0.4,'sine',0.18,0.03); },
     bounce(){ tone(520,0.12,'square',0.15); },
     birdBounce(){ tone(760,0.16,'triangle',0.2); tone(1000,0.12,'triangle',0.15,0.05); },
-    coin(){ tone(1200,0.08,'square',0.12); tone(1500,0.1,'square',0.1,0.05); },
+    porcupine(){ tone(160,0.18,'sawtooth',0.24); tone(950,0.12,'square',0.18,0.06); },
+    snake(){ tone(1400,0.08,'sine',0.16); tone(1800,0.07,'sine',0.13,0.04); },
     meerkat(){ tone(300,0.1,'square',0.14); },
     land(){ tone(90,0.25,'sine',0.2); },
     click(){ tone(600,0.06,'square',0.12); },
@@ -186,13 +185,16 @@ resize();
 
 const PX_PER_M=5;
 const GROUND_Y=420;
-const GRAVITY=1000;
-const BASE_SPEED=1100;
+const GRAVITY=850;
+const BASE_SPEED=1550;
 const TOTAL_TURNS=3;
 const CANNON_X=70;
-const AIM_MIN=28*Math.PI/180;
-const AIM_MAX=80*Math.PI/180;
+const AIM_MIN=35*Math.PI/180;
+const AIM_MAX=72*Math.PI/180;
 const AIM_PERIOD=2.2;
+const MAX_SPEED=1700;
+const MAX_SPAWN_X=2400;
+const MAX_FLIGHT_TIME=18;
 
 let game=null;
 function newGame(){
@@ -202,14 +204,13 @@ function newGame(){
     camX:0,
     time:0,
     turnDistance:0,
-    turnCoins:0,
     totalDistance:0,
-    sessionCoins:0,
     bestTurnThisSession:0,
     player:{ x:CANNON_X, y:GROUND_Y, vx:0, vy:0, r:17, rot:0, bounces:0, airborne:false },
-    birds:[], meerkats:[], coinsOnField:[], particles:[], floats:[],
+    birds:[], meerkats:[], porcupines:[], snakes:[], particles:[], floats:[],
     nextObstacleX:360,
     aimClock:0, aimAngle:AIM_MIN, lockedAngle:null, chargeT:0, power:0,
+    flightElapsed:0,
     newRecordThisTurn:false,
   };
 }
@@ -220,18 +221,19 @@ function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
 function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
 
 function spawnAheadIfNeeded(){
-  while(game.nextObstacleX < game.camX + DW + 500){
+  while(game.nextObstacleX < game.camX + DW + 500 && game.nextObstacleX < MAX_SPAWN_X){
     const x=game.nextObstacleX;
     const roll=Math.random();
-    if(roll<0.4){
+    if(roll<0.3){
       game.birds.push({x, y:rand(140,260), baseY:rand(140,260), phase:rand(0,10), hit:false});
-    } else if(roll<0.72){
-      game.meerkats.push({x, squashT:0, hit:false});
+    } else if(roll<0.55){
+      game.porcupines.push({x, squashT:0, hit:false});
+    } else if(roll<0.8){
+      game.snakes.push({x, squashT:0, hit:false, phase:rand(0,10)});
     } else {
-      game.coinsOnField.push({x, y:GROUND_Y-rand(20,90), taken:false});
+      game.meerkats.push({x, squashT:0, hit:false});
     }
-    if(Math.random()<0.5) game.coinsOnField.push({x:x+rand(-40,40), y:GROUND_Y-rand(10,60), taken:false});
-    game.nextObstacleX += rand(170,300);
+    game.nextObstacleX += rand(230,390);
   }
 }
 
@@ -242,7 +244,7 @@ function addFloat(x,y,text,color){
 function fireCannon(powerFrac){
   const p=game.player;
   const angle=game.lockedAngle!=null ? game.lockedAngle : AIM_MIN;
-  const speed=BASE_SPEED*clamp(powerFrac,0.35,1.0);
+  const speed=BASE_SPEED*clamp(powerFrac,0.45,1.0);
   p.vx=speed*Math.cos(angle);
   p.vy=-speed*Math.sin(angle);
   p.airborne=true;
@@ -255,7 +257,8 @@ function updateAim(dt){
   if(game.state!=='aiming') return;
   game.aimClock+=dt;
   const phase=(game.aimClock%AIM_PERIOD)/AIM_PERIOD;
-  game.aimAngle = AIM_MIN + (AIM_MAX-AIM_MIN)*(0.5-0.5*Math.cos(phase*2*Math.PI));
+  const t = phase<0.5 ? phase*2 : (1-phase)*2;
+  game.aimAngle = AIM_MIN + (AIM_MAX-AIM_MIN)*t;
 }
 
 function handleTap(){
@@ -296,27 +299,34 @@ function updateFlight(dt){
     if(!b.hit && p.airborne && circleHit(p.x,p.y,p.r, b.x,b.y,16)){
       b.hit=true;
       p.vy = -Math.abs(p.vy)*0.55 - 220;
-      p.vx += 70;
-      game.turnCoins+=6;
-      addFloat(p.x,p.y-20,'+6 🪙','#ffd23c');
+      p.vx += 60;
+      addFloat(p.x,p.y-20,'⬆️ VOLO!','#bfe3f2');
       AUD.birdBounce();
     }
   }
   for(const m of game.meerkats){
     if(!m.hit && circleHit(p.x,p.y,p.r, m.x,GROUND_Y-10,20) && p.y>GROUND_Y-60){
       m.hit=true; m.squashT=0.01;
-      game.turnCoins+=3;
       p.vx += 25;
-      addFloat(p.x,p.y-20,'+3 🪙','#ffd23c');
       AUD.meerkat();
     }
   }
-  for(const c of game.coinsOnField){
-    if(!c.taken && circleHit(p.x,p.y,p.r, c.x,c.y,14)){
-      c.taken=true;
-      game.turnCoins+=2;
-      addFloat(p.x,p.y-10,'+2','#ffd23c');
-      AUD.coin();
+  for(const s of game.porcupines){
+    if(!s.hit && circleHit(p.x,p.y,p.r, s.x,GROUND_Y-10,22) && p.y>GROUND_Y-70){
+      s.hit=true; s.squashT=0.01;
+      p.vy = -(Math.abs(p.vy)+260);
+      p.vx += 180;
+      p.airborne=true;
+      addFloat(p.x,p.y-20,'🚀 SUPER SALTO!','#ffd23c');
+      AUD.porcupine();
+    }
+  }
+  for(const s of game.snakes){
+    if(!s.hit && circleHit(p.x,p.y,p.r, s.x,GROUND_Y-10,20) && p.y>GROUND_Y-60){
+      s.hit=true; s.squashT=0.01;
+      p.vx += 220;
+      addFloat(p.x,p.y-20,'⚡ VELOCE!','#9be85c');
+      AUD.snake();
     }
   }
 
@@ -332,6 +342,9 @@ function updateFlight(dt){
       AUD.land();
     }
   }
+
+  p.vx=clamp(p.vx,-MAX_SPEED,MAX_SPEED);
+  p.vy=clamp(p.vy,-MAX_SPEED,MAX_SPEED);
 }
 
 function updateRolling(dt){
@@ -344,19 +357,32 @@ function updateRolling(dt){
   for(const m of game.meerkats){
     if(!m.hit && circleHit(p.x,p.y,p.r, m.x,GROUND_Y-10,20)){
       m.hit=true; m.squashT=0.01;
-      game.turnCoins+=3;
-      addFloat(p.x,p.y-20,'+3 🪙','#ffd23c');
+      p.vx += 25;
       AUD.meerkat();
     }
   }
-  for(const c of game.coinsOnField){
-    if(!c.taken && circleHit(p.x,p.y,p.r, c.x,c.y,14)){
-      c.taken=true;
-      game.turnCoins+=2;
-      addFloat(p.x,p.y-10,'+2','#ffd23c');
-      AUD.coin();
+  for(const s of game.porcupines){
+    if(!s.hit && circleHit(p.x,p.y,p.r, s.x,GROUND_Y-10,22)){
+      s.hit=true; s.squashT=0.01;
+      p.vy = -(Math.abs(p.vx)*0.55+280);
+      p.vx += 180;
+      p.airborne=true;
+      p.bounces=0;
+      game.state='flight';
+      addFloat(p.x,p.y-20,'🚀 SUPER SALTO!','#ffd23c');
+      AUD.porcupine();
     }
   }
+  for(const s of game.snakes){
+    if(!s.hit && circleHit(p.x,p.y,p.r, s.x,GROUND_Y-10,20)){
+      s.hit=true; s.squashT=0.01;
+      p.vx += 220;
+      addFloat(p.x,p.y-20,'⚡ VELOCE!','#9be85c');
+      AUD.snake();
+    }
+  }
+
+  p.vx=clamp(p.vx,-MAX_SPEED,MAX_SPEED);
 
   if(Math.abs(p.vx) < 12){
     p.vx=0;
@@ -369,7 +395,6 @@ function endTurn(){
   const dist=(game.player.x-CANNON_X)/PX_PER_M;
   game.turnDistance=Math.max(0,Math.round(dist));
   game.totalDistance+=game.turnDistance;
-  game.sessionCoins+=game.turnCoins;
   game.bestTurnThisSession=Math.max(game.bestTurnThisSession, game.turnDistance);
   game.newRecordThisTurn = game.turnDistance > save.best;
   if(game.newRecordThisTurn) save.best=game.turnDistance;
@@ -379,10 +404,11 @@ function endTurn(){
 
 function resetPlayerForTurn(){
   game.player={ x:CANNON_X, y:GROUND_Y, vx:0, vy:0, r:17, rot:0, bounces:0, airborne:false };
-  game.camX=0; game.birds=[]; game.meerkats=[]; game.coinsOnField=[]; game.particles=[]; game.floats=[];
+  game.camX=0; game.birds=[]; game.meerkats=[]; game.porcupines=[]; game.snakes=[]; game.particles=[]; game.floats=[];
   game.nextObstacleX=360;
-  game.turnCoins=0; game.turnDistance=0;
+  game.turnDistance=0;
   game.aimClock=0; game.aimAngle=AIM_MIN; game.lockedAngle=null; game.chargeT=0; game.power=0;
+  game.flightElapsed=0;
   game.state='aiming';
 }
 
@@ -397,6 +423,11 @@ function gameStep(dt){
   if(game.state==='flight' || game.state==='rolling'){
     const targetCam=clamp(game.player.x - 260, 0, Infinity);
     game.camX += (targetCam-game.camX)*Math.min(1,dt*6);
+    game.flightElapsed+=dt;
+    if(game.flightElapsed>MAX_FLIGHT_TIME){
+      game.player.vx=0; game.player.vy=0;
+      endTurn();
+    }
   }
 
   for(let i=game.floats.length-1;i>=0;i--){
@@ -404,6 +435,8 @@ function gameStep(dt){
     if(f.t>0.9) game.floats.splice(i,1);
   }
   for(const m of game.meerkats){ if(m.hit && m.squashT>0) m.squashT+=dt; }
+  for(const s of game.porcupines){ if(s.hit && s.squashT>0) s.squashT+=dt; }
+  for(const s of game.snakes){ if(s.hit && s.squashT>0) s.squashT+=dt; }
 }
 
 function drawBg(){
@@ -535,16 +568,49 @@ function drawMeerkats(){
   }
 }
 
-function drawCoins(){
-  for(const c of game.coinsOnField){
-    if(c.taken) continue;
-    const s=worldToScreen(c.x,c.y);
-    if(s.x<-20||s.x>DW+20) continue;
-    ctx.save(); ctx.translate(s.x,s.y);
-    const bob=Math.sin(game.time*4 + c.x)*4;
-    ctx.translate(0,bob);
-    ctx.fillStyle='#ffd23c'; ctx.beginPath(); ctx.arc(0,0,9,0,Math.PI*2); ctx.fill();
-    ctx.strokeStyle='#c9972c'; ctx.lineWidth=2; ctx.stroke();
+function drawPorcupines(){
+  for(const s of game.porcupines){
+    const sc=worldToScreen(s.x,GROUND_Y);
+    if(sc.x<-30||sc.x>DW+30) continue;
+    const squash = s.hit ? Math.max(0,1-s.squashT*3) : 1;
+    ctx.save(); ctx.translate(sc.x,sc.y);
+    ctx.scale(1, s.hit? (0.3+0.7*squash) : 1);
+    if(s.hit) ctx.globalAlpha=Math.max(0,1-s.squashT*1.2);
+    ctx.fillStyle='#4a4238';
+    ctx.beginPath(); ctx.ellipse(0,-13,14,13,0,0,Math.PI*2); ctx.fill();
+    for(let i=-5;i<=5;i++){
+      const ang=-Math.PI/2 + i*0.22;
+      ctx.save(); ctx.rotate(ang);
+      ctx.fillStyle='#2b2620';
+      ctx.beginPath(); ctx.moveTo(-2,-12); ctx.lineTo(2,-12); ctx.lineTo(0,-30); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    ctx.fillStyle='#c9ab7a';
+    ctx.beginPath(); ctx.arc(12,-10,6,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#1c1c1c'; ctx.beginPath(); ctx.arc(14,-11,1.3,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawSnakes(){
+  for(const s of game.snakes){
+    const sc=worldToScreen(s.x,GROUND_Y);
+    if(sc.x<-40||sc.x>DW+40) continue;
+    ctx.save(); ctx.translate(sc.x,sc.y-6);
+    if(s.hit) ctx.globalAlpha=Math.max(0,1-s.squashT*1.5);
+    ctx.strokeStyle='#4a8a3c'; ctx.lineWidth=9; ctx.lineCap='round';
+    ctx.beginPath();
+    const wob=s.hit?0:1;
+    ctx.moveTo(-24,0);
+    ctx.quadraticCurveTo(-12,-10*wob, 0,0);
+    ctx.quadraticCurveTo(12,10*wob, 24,0);
+    ctx.stroke();
+    ctx.fillStyle='#4a8a3c';
+    ctx.beginPath(); ctx.arc(24,0,7,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#d9342c';
+    ctx.beginPath(); ctx.moveTo(30,0); ctx.lineTo(38,-2); ctx.lineTo(38,2); ctx.closePath(); ctx.fill();
+    ctx.fillStyle='#1c1c1c';
+    ctx.beginPath(); ctx.arc(26,-2,1.3,0,Math.PI*2); ctx.fill();
     ctx.restore();
   }
 }
@@ -565,7 +631,8 @@ function render(){
   drawCannon();
   drawBirds();
   drawMeerkats();
-  drawCoins();
+  drawPorcupines();
+  drawSnakes();
   if(game.state==='flight' || game.state==='rolling' || (game.state==='aiming' && game.player.x>CANNON_X+5)) drawPlayer();
   drawFloats();
 }
@@ -644,7 +711,6 @@ function showTurnEnd(){
   running=true;
   document.getElementById('turnEndTitle').textContent = (TURN_NAMES[game.turn-1]||('TURNO '+game.turn))+' COMPLETATO';
   document.getElementById('teDist').textContent=game.turnDistance+' m';
-  document.getElementById('teCoins').textContent='🪙 '+game.turnCoins;
   document.getElementById('teRecord').classList.toggle('hidden', !game.newRecordThisTurn);
   document.getElementById('btnNextTurn').textContent = game.turn>=TOTAL_TURNS ? 'VEDI RISULTATI' : 'PROSSIMO TURNO';
   showOnly(turnEndScreen);
@@ -664,7 +730,6 @@ document.getElementById('btnNextTurn').onclick=()=>{
 function showGameEnd(){
   document.getElementById('geBest').textContent=game.bestTurnThisSession+' m';
   document.getElementById('geTotal').textContent=game.totalDistance+' m';
-  document.getElementById('geCoins').textContent='🪙 '+game.sessionCoins;
   const isRecord = game.bestTurnThisSession>=save.best && game.bestTurnThisSession>0 && game.bestTurnThisSession===save.best;
   document.getElementById('geRecord').classList.toggle('hidden', !isRecord);
   showOnly(gameEndScreen);
