@@ -186,12 +186,12 @@ resize();
 
 const PX_PER_M=5;
 const GROUND_Y=420;
-const GRAVITY=1200;
-const BASE_SPEED=820;
+const GRAVITY=1000;
+const BASE_SPEED=1100;
 const TOTAL_TURNS=3;
 const CANNON_X=70;
-const AIM_MIN=20*Math.PI/180;
-const AIM_MAX=78*Math.PI/180;
+const AIM_MIN=28*Math.PI/180;
+const AIM_MAX=80*Math.PI/180;
 const AIM_PERIOD=2.2;
 
 let game=null;
@@ -242,7 +242,7 @@ function addFloat(x,y,text,color){
 function fireCannon(powerFrac){
   const p=game.player;
   const angle=game.lockedAngle!=null ? game.lockedAngle : AIM_MIN;
-  const speed=BASE_SPEED*clamp(powerFrac,0.12,1.15);
+  const speed=BASE_SPEED*clamp(powerFrac,0.35,1.0);
   p.vx=speed*Math.cos(angle);
   p.vy=-speed*Math.sin(angle);
   p.airborne=true;
